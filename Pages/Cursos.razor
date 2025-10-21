@@ -1,0 +1,362 @@
+﻿@page "/cursos"
+@using ControlAlumnos.Models
+
+@inject HttpClient Http
+
+
+<PageTitle>Cursos</PageTitle>
+
+<div class="container stack-lg my-5">
+    <!-- Encabezado -->
+    <div class="row align-center justify-between">
+        <div class="col-6 col-md-4">
+            <div class="card card--elevated text-center">
+                <div class="card__header bg-primary text-white">
+                    <h4 class="card__title">Cursos registrados</h4>
+                </div>
+                <div class="card__body">
+                    <h1 class="text-primary" style="font-size: 3rem;">@TotalCursos</h1>
+                    <p class="text-muted">Número total de cursos en el sistema</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-auto">
+            <button class="btn btn--primary btn--lg" @onclick="AbrirModalNuevo">
+                + Agregar curso
+            </button>
+        </div>
+    </div>
+
+    <!-- Tabla de cursos -->
+    <div class="row">
+        <div class="col-12 mt-12">
+            <div class="card card--elevated">
+                <div class="card__header">
+                    <h4 class="card__title">Lista de cursos</h4>
+                </div>
+                <div class="card__body">
+                    <div class="table-container">
+                        <table class="table table--striped table--bordered">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Nombre del curso</th>
+                                    <th>Profesor</th>
+                                    <th>Créditos</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (cursos.Count == 0)
+                                {
+                                    <tr>
+                                        <td colspan="5" class="text-center">No hay cursos registrados.</td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var curso in cursos)
+                                    {
+                                        <tr>
+                                            <td>@curso.Id</td>
+                                            <td>@curso.Nombre</td>
+                                            <td>@curso.Profesor</td>
+                                            <td>@curso.Creditos</td>
+                                            <td class="d-flex gap-2">
+                                                <button class="btn btn--secondary btn--sm" @onclick="() => EditarCurso(curso)">
+                                                    Editar
+                                                </button>
+                                                <button class="btn btn--danger btn--sm" @onclick="() => EliminarCurso(curso.Id)">
+                                                    Eliminar
+                                                </button>
+                                                <button class="btn btn--primary btn--outline btn--sm" @onclick="() => InscribirEstudiante(curso)">
+                                                    Inscribir Alumnos
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE CURSO -->
+@if (modalAbierto)
+{
+    <div class="modal-overlay" @onclick="CerrarModal">
+        <div class="modal w-auto" @onclick:stopPropagation>
+            <div class="modal__header">
+                <h2 class="modal__title">@((editando ? "Editar curso" : addEstudiante ? $"Inscribir alumno {cursoActual.Nombre}" : "Registrar nuevo curso"))</h2>
+                <button class="modal__close" @onclick="CerrarModal">✕</button>
+            </div>
+
+            <EditForm Model="@cursoActual" OnValidSubmit="@GuardarCambios">
+                <DataAnnotationsValidator />
+                @{
+                    var alumnosDelCurso = estudiantes
+                    .Where(e => cursoActual.Inscripciones.Any(i => i.EstudianteId == e.Id))
+                    .ToList();
+                }
+                @if (!addEstudiante)
+                {
+                    <div class="modal__body">
+                        <div class="form-group">
+                            <label class="form-label form-label--required" for="nombre">Nombre del curso</label>
+                            <InputText id="nombre" class="form-control" @bind-Value="cursoActual.Nombre" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label form-label--required" for="codigo">Codigo</label>
+                            <InputText id="codigo" class="form-control" @bind-Value="cursoActual.Codigo" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label form-label--required" for="profesor">Profesor</label>
+                            <InputText id="profesor" class="form-control" @bind-Value="cursoActual.Profesor" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label form-label--required" for="creditos">Créditos</label>
+                            <InputNumber id="creditos" class="form-control" @bind-Value="cursoActual.Creditos" />
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <!-- FORMULARIO DE INSCRIPCIÓN DE ALUMNOS -->
+                    <div class="modal__body stack-lg">
+                        
+                      
+                        <div class="form-group">
+                            <label class="form-label form-label--required" for="alumno">Seleccionar alumno</label>
+                            <select id="alumno" class="form-control form-select" tabindex="selectedId" @bind="selectedId">
+                                <option value="">-- Selecciona un alumno --</option>
+                                @foreach (var estudiante in estudiantesNoInscritos)
+                                {
+                                   
+                                    <option value=@estudiante.Id>@estudiante.Nombre @estudiante.Apellido</option>
+                                }
+                                
+                            </select>
+                        </div>
+
+                        <div class="card card--flat">
+                            <div class="card__header">
+                                <h4 class="card__title">Alumnos inscritos</h4>
+                            </div>
+                            <div class="card__body">
+                                <div class="table-container">
+                                    <table class="table table--compact table--bordered">
+                                        <thead>
+                                            <tr>
+                                                <th>Num. Cuenta</th>
+                                                <th>Nombre</th>
+                                                <th>Apellido(s)</th>
+                                                <th>Email</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+
+                                            @if (alumnosDelCurso.Count == 0)
+                                            {
+                                                <tr>
+                                                    <td colspan="5" class="text-center">No hay alumnos inscritos.</td>
+                                                </tr>
+                                            }
+                                            else
+                                            {
+                                                @foreach (var estudiante in estuidantesDelCurso)
+                                                {
+                                                    <tr>
+                                                        <td>@estudiante.NumCuenta</td>
+                                                        <td>@estudiante.Nombre</td>
+                                                        <td>@estudiante.Apellido</td>
+                                                        <td>@estudiante.Email</td>
+                                                        <td>
+                                                            <button class="btn btn--danger btn--sm">Eliminar</button>
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                }
+
+                <div class="modal__footer">
+                    <button type="button" class="btn btn--secondary" @onclick="CerrarModal">Cancelar</button>
+                    <button type="submit" class="btn btn--primary">Guardar</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Curso> cursos = new();
+    private List<Estudiante> estudiantes = new();
+    private List<Estudiante> estuidantesDelCurso = new();
+    private List<Estudiante> estudiantesNoInscritos = new();
+    private int? selectedId;
+
+    private Inscripcion nuevaInscripcion = new()
+        {
+            EstudianteId = 0,
+            CursoId = 0,
+            Calificacion = 0
+        };
+
+    private Curso cursoActual = new()
+    {
+        Nombre = string.Empty,
+        Codigo = string.Empty,
+        Creditos = 0,
+        Profesor = string.Empty
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        cursos = await Http.GetFromJsonAsync<List<Curso>>("https://localhost:7181/api/cursos");
+        estudiantes = await Http.GetFromJsonAsync<List<Estudiante>>("https://localhost:7181/api/estudiantes");
+    }
+
+
+
+    private bool modalAbierto = false;
+    private bool editando = false;
+    private bool addEstudiante = false;
+
+    private int TotalCursos => cursos.Count;
+
+    private void AbrirModalNuevo()
+    {
+        cursoActual = new Curso()
+        {
+            Nombre = string.Empty,
+            Codigo = string.Empty,
+            Creditos = 0,
+            Profesor = string.Empty
+        };
+        editando = false;
+        addEstudiante = false;
+        modalAbierto = true;
+    }
+
+    private void EditarCurso(Curso curso)
+    {
+        cursoActual = new Curso
+        {
+            Id = curso.Id,
+            Nombre = curso.Nombre,
+            Codigo = curso.Codigo,
+            Profesor = curso.Profesor,
+            Creditos = curso.Creditos,
+            Inscripciones = curso.Inscripciones
+        };
+        editando = true;
+        addEstudiante = false;
+        modalAbierto = true;
+    }
+
+    private async void GuardarCambios()
+    {   
+        if (editando)
+        {
+            var existente = cursos.FirstOrDefault(a => a.Id == cursoActual.Id);
+            if(existente != null)
+            {
+                existente.Nombre = cursoActual.Nombre;
+                existente.Profesor = cursoActual.Profesor;
+                existente.Codigo = cursoActual.Codigo;
+                existente.Creditos = cursoActual.Creditos;
+                var response = await Http.PutAsJsonAsync($"https://localhost:7181/api/cursos/{existente.Id}", existente);
+                if (response.IsSuccessStatusCode)
+                {
+                    modalAbierto = false;
+                }
+                StateHasChanged();
+            }
+        } else if (addEstudiante)
+        {
+            Console.WriteLine("Pato" + selectedId);
+            nuevaInscripcion = new Inscripcion
+                {
+                    EstudianteId = selectedId.HasValue ? selectedId.Value : 0, 
+                    CursoId = cursoActual.Id,
+                    Calificacion = 0
+
+                };
+
+            var response = await Http.PostAsJsonAsync("https://localhost:7181/api/inscripciones/", nuevaInscripcion);
+            if (response.IsSuccessStatusCode)
+            {
+                modalAbierto = false;
+            }
+            StateHasChanged();
+
+        } else {
+            cursoActual = new Curso
+             {
+                    Nombre = cursoActual.Nombre,
+                    Codigo = cursoActual.Codigo,
+                    Profesor = cursoActual.Profesor,
+                    Creditos = cursoActual.Creditos
+
+             };
+            var response = await Http.PostAsJsonAsync("https://localhost:7181/api/cursos/", cursoActual);
+            if (response.IsSuccessStatusCode)
+            {
+                modalAbierto = false;
+            }
+            StateHasChanged();
+        }
+        modalAbierto = false;
+        editando = false;
+        addEstudiante = false;
+    }
+
+    private async void EliminarCurso(int id)
+    {
+        var response = await Http.DeleteAsync($"https://localhost:7181/api/cursos/{id}");
+        StateHasChanged();
+    }
+
+    private async void InscribirEstudiante(Curso curso)
+    {
+        cursoActual = await Http.GetFromJsonAsync<Curso>($"https://localhost:7181/api/cursos/{curso.Id}");
+
+        // Asegurar que la lista no sea nula
+        cursoActual.Inscripciones ??= new List<Inscripcion>();
+
+        // Filtrar los alumnos inscritos
+        estuidantesDelCurso = estudiantes
+            .Where(e => cursoActual.Inscripciones.Any(i => i.EstudianteId == e.Id))
+            .ToList();
+
+        estudiantesNoInscritos = estudiantes
+            .Where(e => !cursoActual.Inscripciones.Any(i => i.EstudianteId == e.Id))
+            .ToList();
+
+        addEstudiante = true;
+        modalAbierto = true;
+
+        StateHasChanged();
+    }
+
+    private void CerrarModal()
+    {
+        modalAbierto = false;
+        editando = false;
+        addEstudiante = false;
+    }
+}

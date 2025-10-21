@@ -1,0 +1,166 @@
+﻿@page "/detalles"
+@using ControlAlumnos.Models
+@inject HttpClient Http
+
+<PageTitle>Detalles de alumno</PageTitle>
+
+<div class="container stack-lg my-5">
+    <!-- Encabezado -->
+    <div class="row align-center justify-between">
+        <div class="col-12 col-md-8">
+            <h2 class="text-primary" style="margin-bottom: 1rem;">Actualizar Calificaciones</h2>
+           
+        </div>
+    </div>
+
+    <!-- Selección de curso -->
+    <div class="row">
+        <div class="col-12 col-md-6">
+            <div class="form-group">
+                <label class="form-label form-label--required" for="curso">Seleccionar curso</label>
+                <select id="curso" class="form-control form-select" @bind="selectedStudent">
+                    <option value="">-- Selecciona un curso --</option>
+                    @foreach (var estudiante in estudiantes)
+                    {
+                        <option value="@estudiante.Id">@estudiante.Nombre @estudiante.Apellido</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="col-auto align-end">
+            <button class="btn btn--primary" @onclick="CargarEstudiante">Cargar alumno</button>
+        </div>
+    </div>
+
+    <!-- Información del curso -->
+    <div class="row mt-6">
+        <div class="col-12 col-md-4">
+            @if (estadisticasEstudiante is not null)
+            {
+                <div class="card card--elevated">
+                    <div class="card__header">
+                        <h4 class="card__title">Detalles del curso</h4>
+                    </div>
+                    <div class="card__body">
+                        <p><strong>Nombre:</strong> @estadisticasEstudiante.EstudianteNombre</p>
+                        <p><strong>Num Cuenta:</strong> @estadisticasEstudiante.EstudianteMatricula</p>
+                        <p><strong>Cursos:</strong> @estadisticasEstudiante.TotalCursos</p>
+                        <p><strong>Progdio General:</strong> @estadisticasEstudiante.PromedioGeneral</p>
+                        <p><strong>Mejor Calificación:</strong> @estadisticasEstudiante.MejorCalificacion</p>
+                        <p><strong>Peor Calificación:</strong> @estadisticasEstudiante.PeorCalificacion</p>
+                        <p><strong>Cursos Aprobados:</strong> @estadisticasEstudiante.CursosAprobados</p>
+                        <p><strong>Cursos Reprobados:</strong> @estadisticasEstudiante.CursosReprobados</p>
+                        <p><strong>Ordinarios:</strong> @estadisticasEstudiante.CursosOrdinarios</p>
+                        
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- Tabla de calificaciones -->
+        <div class="col-12 col-md-8">
+            <div class="card card--elevated">
+                <div class="card__header">
+                    <h4 class="card__title">Calificaciones de alumnos</h4>
+                </div>
+                <div class="card__body">
+                    <div class="table-container">
+                        <table class="table table--bordered table--striped">
+                            <thead>
+                                <tr>
+                                    <th>Materia</th>
+                                    <th>Calificación</th>
+                                    <th>Aprobado</th>
+                                    <th>Ordinario</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (inscripciones?.Count > 0)
+                                {
+                                    @foreach (var inscripcion in inscripciones)
+                                    {
+                                        <tr>
+                                            <td>@inscripcion.CursoNombre</td>
+                                            <td>@inscripcion.Calificacion</td>
+                                            <td>@inscripcion.Aprobado</td>
+                                            <td>@inscripcion.Ordinario </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="3" class="text-center text-muted">No hay alumnos inscritos en este curso.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-end mt-6">
+                        <button class="btn btn--success btn--lg" @onclick="actualizarCalificacion">Guardar cambios</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    // ======= MODELOS SIMPLIFICADOS =======
+    public class Inscripcion
+    {
+        public int Id { get; set; }
+        public int EstudianteId { get; set; }
+        public string CursoNombre { get; set; } = string.Empty;
+        public int CursoCreditos { get; set; }
+        public int CursoId { get; set; }
+        public bool Aprobado { get; set; }
+        public bool Ordinario { get; set; }
+        public DateTime FechaInscripcion { get; set; }
+        public double? Calificacion { get; set; }
+    }
+
+    // ======= VARIABLES =======
+    private List<Estudiante> estudiantes = new();
+    private List<Inscripcion> inscripciones = new();
+    private EstadisticasEstudiante? estadisticasEstudiante;
+    private int? selectedStudent;
+
+    // ======= CARGA INICIAL =======
+    protected override async Task OnInitializedAsync()
+    {
+        estudiantes = await Http.GetFromJsonAsync<List<Estudiante>>("https://localhost:7181/api/estudiantes");
+
+    }
+
+    // ======= FILTRADO POR CURSO =======
+    private async void CargarEstudiante()
+    {
+        if (selectedStudent is null)
+        {
+            inscripciones.Clear();
+            return;
+        }
+        Console.WriteLine(selectedStudent);
+
+        inscripciones = await Http.GetFromJsonAsync<List<Inscripcion>>($"https://localhost:7181/api/inscripciones/estudiante/{selectedStudent}");
+        estadisticasEstudiante = await Http.GetFromJsonAsync<EstadisticasEstudiante>($"https://localhost:7181/api/inscripciones/estadisticas/estudiante/{selectedStudent}");
+
+       
+
+       
+        StateHasChanged();
+    }
+
+    private async void actualizarCalificacion()
+    {
+        foreach(var calificacion in inscripciones)
+        {
+            var response = await Http.PatchAsJsonAsync($"https://localhost:7181/api/inscripciones/{calificacion.Id}/calificacion", calificacion.Calificacion);
+
+        }
+        StateHasChanged();
+    }
+}

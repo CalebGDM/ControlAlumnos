@@ -1,0 +1,230 @@
+﻿@page "/"
+@using ControlAlumnos.Models
+
+@inject HttpClient Http
+
+<PageTitle>Alumnos</PageTitle>
+
+<div class="container stack-lg my-5">
+    <!-- Encabezado -->
+    <div class="row align-center justify-between">
+        <div class="col-6 col-md-4">
+            <div class="card card--elevated text-center">
+                <div class="card__header bg-primary text-white">
+                    <h4 class="card__title">Alumnos registrados</h4>
+                </div>
+                <div class="card__body">
+                    <h1 class="text-primary" style="font-size: 3rem;">@TotalAlumnos</h1>
+                    <p class="text-muted">Número total de alumnos en el sistema</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-auto">
+            <button class="btn btn--primary btn--lg" @onclick="AbrirModalNuevo">
+                + Agregar alumno
+            </button>
+        </div>
+    </div>
+
+    <!-- Tabla de alumnos -->
+    <div class="row">
+        <div class="col-12 mt-12">
+            <div class="card card--elevated">
+                <div class="card__header">
+                    <h4 class="card__title">Lista de alumnos</h4>
+                </div>
+                <div class="card__body">
+                    <div class="table-container">
+                        <table class="table table--striped table--bordered">
+                            <thead>
+                                <tr>
+                                    <th>Num. Cuenta</th>
+                                    <th>Nombre</th>
+                                    <th>Apellido(s)</th>
+                                    <th>Email</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (estudiantes.Count == 0)
+                                {
+                                    <tr>
+                                        <td colspan="5" class="text-center">No hay alumnos registrados.</td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    @foreach (var estudiante in estudiantes)
+                                    {
+                                        <tr>
+                                            <td>@estudiante.NumCuenta</td>
+                                            <td>@estudiante.Nombre</td>
+                                            <td>@estudiante.Apellido</td>
+                                            <td>@estudiante.Email</td>                                            
+                                            <td class="d-flex gap-2">
+                                                <button class="btn btn--secondary btn--sm" @onclick="() => EditarAlumno(estudiante)">
+                                                    Editar
+                                                </button>
+                                                <button class="btn btn--danger btn--sm" @onclick="() => EliminarAlumno(estudiante.Id)">
+                                                    Eliminar
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PERSONALIZADO -->
+@if (modalAbierto)
+{
+    <div class="modal-overlay" @onclick="CerrarModal">
+        <div class="modal" @onclick:stopPropagation>
+            <div class="modal__header">
+                <h2 class="modal__title">@((editando ? "Editar alumno" : "Registrar nuevo alumno"))</h2>
+                <button class="modal__close" @onclick="CerrarModal">✕</button>
+            </div>
+
+            <EditForm Model="@nuevoEstudiante" OnValidSubmit="@GuardarCambios">
+                <DataAnnotationsValidator />
+                <div class="modal__body">
+                    <div class="form-group">
+                        <label class="form-label form-label--required" for="nombre">Nombre</label>
+                        <InputText id="nombre" class="form-control" @bind-Value="nuevoEstudiante.Nombre" />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label form-label--required" for="nombre">Apellidos</label>
+                        <InputText id="nombre" class="form-control" @bind-Value="nuevoEstudiante.Apellido" />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label form-label--required" for="email">Correo electrónico</label>
+                        <InputText id="email" class="form-control" type="email" @bind-Value="nuevoEstudiante.Email" />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label form-label--required" for="matricula">Número de Cuenta</label>
+                        <InputText id="matricula" class="form-control" @bind-Value="nuevoEstudiante.NumCuenta" />
+                    </div>
+                </div>
+
+                <div class="modal__footer">
+                    <button type="button" class="btn btn--secondary" @onclick="CerrarModal">Cancelar</button>
+                    <button type="submit" class="btn btn--primary">Guardar</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+
+    private List<Estudiante> estudiantes = new();
+    private Estudiante nuevoEstudiante = new()
+    {
+        Nombre = string.Empty,
+        Apellido = string.Empty,
+        NumCuenta = string.Empty,
+        Email = string.Empty
+    };
+    private bool modalAbierto = false;
+    private bool editando = false;
+
+    private int TotalAlumnos => estudiantes.Count;
+
+    protected override async Task OnInitializedAsync()
+    {
+        estudiantes = await Http.GetFromJsonAsync<List<Estudiante>>("https://localhost:7181/api/estudiantes");
+    }
+
+    private void AbrirModalNuevo()
+    {
+        nuevoEstudiante = new Estudiante
+        {
+            Nombre = string.Empty,
+            Apellido = string.Empty,
+            NumCuenta = string.Empty,
+            Email = string.Empty
+        };
+        editando = false;
+        modalAbierto = true;
+    }
+
+    private void EditarAlumno(Estudiante estudiante)
+    {
+        // Crea una copia para editar sin afectar la lista hasta guardar
+        nuevoEstudiante = new Estudiante
+        {
+            Id = estudiante.Id,
+            Nombre = estudiante.Nombre,
+            Apellido = estudiante.Apellido,
+            Email = estudiante.Email,
+            NumCuenta = estudiante.NumCuenta
+        };
+
+
+        editando = true;
+        modalAbierto = true;
+    }
+
+    private async void GuardarCambios()
+    {
+        if (editando)
+        {
+            var existente = estudiantes.FirstOrDefault(a => a.Id == nuevoEstudiante.Id);
+            if (existente != null)
+            {
+                existente.Nombre = nuevoEstudiante.Nombre;
+                existente.Apellido = nuevoEstudiante.Apellido;
+                existente.Email = nuevoEstudiante.Email;
+                existente.NumCuenta = nuevoEstudiante.NumCuenta;
+                var response = await Http.PutAsJsonAsync($"https://localhost:7181/api/estudiantes/{existente.Id}", existente);
+                StateHasChanged();
+            }
+        }
+        else
+        {
+
+            nuevoEstudiante = new Estudiante
+            {
+                Nombre = nuevoEstudiante.Nombre,
+                Apellido = nuevoEstudiante.Apellido,
+                Email = nuevoEstudiante.Email,
+                NumCuenta = nuevoEstudiante.NumCuenta
+            };
+            var response = await Http.PostAsJsonAsync("https://localhost:7181/api/estudiantes/", nuevoEstudiante);
+            StateHasChanged();
+
+        }
+
+        nuevoEstudiante = new Estudiante
+        {
+            Nombre = string.Empty,
+            Apellido = string.Empty,
+            NumCuenta = string.Empty,
+            Email = string.Empty
+        };
+        modalAbierto = false;
+        editando = false;
+    }
+
+    private async void EliminarAlumno(int id)
+    {
+        var response = await Http.DeleteAsync($"https://localhost:7181/api/estudiantes/{id}");
+        StateHasChanged();
+    }
+
+    private void CerrarModal()
+    {
+        modalAbierto = false;
+        editando = false;
+    }
+}
